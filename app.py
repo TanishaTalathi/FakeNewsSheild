@@ -48,11 +48,18 @@ def main():
     # Sidebar with model information
     with st.sidebar:
         st.header("📊 Model Information")
-        st.write("**Algorithm:** Multinomial Naïve Bayes")
+        st.write(f"**Algorithm:** {detector.get_model_name()}")
         st.write("**Vectorization:** TF-IDF")
-        st.write("**Training Accuracy:** {:.2f}%".format(detector.get_accuracy() * 100))
         
-        st.header("📈 Model Metrics")
+        st.markdown("---")
+        st.subheader("📈 Performance Metrics")
+        st.metric("Accuracy", f"{detector.get_accuracy() * 100:.2f}%")
+        st.metric("Precision", f"{detector.get_precision() * 100:.2f}%")
+        st.metric("Recall", f"{detector.get_recall() * 100:.2f}%")
+        st.metric("F1 Score", f"{detector.get_f1_score() * 100:.2f}%")
+        
+        st.markdown("---")
+        st.subheader("🔢 Confusion Matrix")
         confusion_matrix = detector.get_confusion_matrix()
         if confusion_matrix is not None:
             # Create confusion matrix heatmap
@@ -63,8 +70,17 @@ def main():
                           labels=dict(x="Predicted", y="Actual"),
                           x=['FAKE', 'REAL'],
                           y=['FAKE', 'REAL'])
-            fig.update_layout(title="Confusion Matrix", height=300)
+            fig.update_layout(height=250, margin=dict(l=0, r=0, t=30, b=0))
             st.plotly_chart(fig, use_container_width=True)
+            
+            # Calculate additional metrics from confusion matrix
+            tn, fp, fn, tp = confusion_matrix.ravel()
+            specificity = tn / (tn + fp) if (tn + fp) > 0 else 0
+            st.write(f"**True Positives:** {tp}")
+            st.write(f"**True Negatives:** {tn}")
+            st.write(f"**False Positives:** {fp}")
+            st.write(f"**False Negatives:** {fn}")
+            st.write(f"**Specificity:** {specificity * 100:.2f}%")
     
     # Create tabs for different analysis modes
     tab1, tab2, tab3 = st.tabs(["📝 Single Analysis", "📊 Batch Analysis", "⚖️ Model Comparison"])
