@@ -83,7 +83,7 @@ def main():
             st.write(f"**Specificity:** {specificity * 100:.2f}%")
     
     # Create tabs for different analysis modes
-    tab1, tab2, tab3 = st.tabs(["📝 Single Analysis", "📊 Batch Analysis", "⚖️ Model Comparison"])
+    tab1, tab2, tab3, tab4 = st.tabs(["📝 Single Analysis", "📊 Batch Analysis", "⚖️ Model Comparison", "🗂️ Custom Dataset"])
     
     with tab1:
         single_analysis(detector)
@@ -93,6 +93,9 @@ def main():
     
     with tab3:
         model_comparison()
+    
+    with tab4:
+        custom_dataset_training()
     
     # Footer with additional information
     st.markdown("---")
@@ -491,6 +494,181 @@ def model_comparison():
                 st.warning("⚠️ Models disagree! This headline may be borderline or ambiguous.")
         else:
             st.warning("Please enter a headline to test!")
+
+def custom_dataset_training():
+    """Custom dataset upload and model training"""
+    st.header("🗂️ Train with Custom Dataset")
+    
+    st.markdown("""
+    Upload your own dataset to train a custom fake news detection model.
+    
+    **Dataset Requirements:**
+    - CSV format with at least two columns
+    - A `text` or `headline` column containing news headlines
+    - A `label` column with values `REAL` or `FAKE`
+    - Minimum 20 samples recommended for training
+    """)
+    
+    # File uploader
+    uploaded_file = st.file_uploader("Upload Training Dataset (CSV)", type="csv", key="custom_dataset")
+    
+    if uploaded_file is not None:
+        try:
+            # Read CSV file
+            df = pd.read_csv(uploaded_file)
+            
+            st.success(f"✅ Dataset uploaded successfully! Found {len(df)} samples.")
+            
+            # Validate columns
+            text_column = None
+            if 'text' in df.columns:
+                text_column = 'text'
+            elif 'headline' in df.columns:
+                text_column = 'headline'
+            else:
+                st.error("❌ CSV must contain a 'text' or 'headline' column")
+                return
+            
+            if 'label' not in df.columns:
+                st.error("❌ CSV must contain a 'label' column with REAL/FAKE values")
+                return
+            
+            # Standardize column names
+            df = df.rename(columns={text_column: 'text'})
+            
+            # Validate labels
+            unique_labels = df['label'].unique()
+            valid_labels = all(label in ['REAL', 'FAKE'] for label in unique_labels if pd.notna(label))
+            
+            if not valid_labels:
+                st.error("❌ Label column must contain only 'REAL' or 'FAKE' values")
+                return
+            
+            # Show dataset statistics
+            st.subheader("📊 Dataset Statistics")
+            col1, col2, col3 = st.columns(3)
+            
+            with col1:
+                st.metric("Total Samples", len(df))
+            with col2:
+                real_count = sum(df['label'] == 'REAL')
+                st.metric("REAL News", real_count)
+            with col3:
+                fake_count = sum(df['label'] == 'FAKE')
+                st.metric("FAKE News", fake_count)
+            
+            # Show data preview
+            st.subheader("📋 Data Preview")
+            st.dataframe(df.head(10), use_container_width=True)
+            
+            # Check class balance
+            balance_ratio = min(real_count, fake_count) / max(real_count, fake_count) if max(real_count, fake_count) > 0 else 0
+            if balance_ratio < 0.3:
+                st.warning("⚠️ Dataset is imbalanced. Consider adding more samples of the minority class for better performance.")
+            
+            # Model selection
+            st.subheader("⚙️ Model Configuration")
+            model_type = st.selectbox(
+                "Select Model Type",
+                ["multinomial_nb", "passive_aggressive"],
+                format_func=lambda x: "Multinomial Naive Bayes" if x == "multinomial_nb" else "Passive Aggressive Classifier"
+            )
+            
+            # Train button
+            if st.button("🚀 Train Model", type="primary"):
+                if len(df) < 10:
+                    st.error("❌ Need at least 10 samples to train the model")
+                    return
+                
+                with st.spinner("Training model on custom dataset..."):
+                    # Create and train new detector
+                    custom_detector = FakeNewsDetector(model_type=model_type)
+                    
+                    # Train the model
+                    accuracy = custom_detector.train(df)
+                    
+                    # Store in session state for use in predictions
+                    st.session_state['custom_detector'] = custom_detector
+                    st.session_state['custom_dataset_name'] = uploaded_file.name
+                
+                st.success(f"✅ Model trained successfully!")
+                
+                # Display training results
+                st.subheader("📈 Training Results")
+                
+                col1, col2, col3, col4 = st.columns(4)
+                with col1:
+                    st.metric("Accuracy", f"{custom_detector.get_accuracy() * 100:.2f}%")
+                with col2:
+                    st.metric("Precision", f"{custom_detector.get_precision() * 100:.2f}%")
+                with col3:
+                    st.metric("Recall", f"{custom_detector.get_recall() * 100:.2f}%")
+                with col4:
+                    st.metric("F1 Score", f"{custom_detector.get_f1_score() * 100:.2f}%")
+                
+                # Confusion matrix
+                cm = custom_detector.get_confusion_matrix()
+                if cm is not None:
+                    fig = px.imshow(cm,
+                                  text_auto=True,
+                                  aspect="auto",
+                                  color_continuous_scale="Greens",
+                                  labels=dict(x="Predicted", y="Actual"),
+                                  x=['FAKE', 'REAL'],
+                                  y=['FAKE', 'REAL'])
+                    fig.update_layout(title="Confusion Matrix - Custom Model", height=400)
+                    st.plotly_chart(fig, use_container_width=True)
+                
+                st.info("💡 Your custom model is now stored in the session. You can use it for predictions below!")
+        
+        except Exception as e:
+            st.error(f"❌ Error processing dataset: {str(e)}")
+            st.info("Please ensure your CSV file is properly formatted.")
+    
+    # Test custom model section
+    if 'custom_detector' in st.session_state:
+        st.markdown("---")
+        st.subheader("🧪 Test Custom Model")
+        
+        dataset_name = st.session_state.get('custom_dataset_name', 'Custom Dataset')
+        st.info(f"📌 Using model trained on: **{dataset_name}**")
+        
+        test_headline = st.text_area(
+            "Enter a headline to test your custom model:",
+            height=80,
+            placeholder="Type a news headline here...",
+            key="custom_test_headline"
+        )
+        
+        if st.button("🔍 Analyze with Custom Model", type="primary"):
+            if test_headline.strip():
+                custom_detector = st.session_state['custom_detector']
+                
+                with st.spinner("Analyzing with custom model..."):
+                    explanation = custom_detector.explain_prediction(test_headline)
+                
+                prediction = explanation['prediction']
+                confidence = explanation['confidence']
+                
+                col1, col2 = st.columns(2)
+                
+                with col1:
+                    if prediction == "REAL":
+                        st.success(f"✅ **REAL NEWS**")
+                    else:
+                        st.error(f"❌ **FAKE NEWS**")
+                    st.metric("Confidence", f"{confidence:.1f}%")
+                
+                with col2:
+                    # Show top keywords
+                    influential_words = explanation['influential_words']
+                    if influential_words:
+                        st.write("**Top Keywords:**")
+                        for word in influential_words[:5]:
+                            direction_emoji = "🟢" if word['direction'] == 'REAL' else "🔴"
+                            st.write(f"{direction_emoji} {word['word']}")
+            else:
+                st.warning("Please enter a headline to analyze!")
 
 if __name__ == "__main__":
     main()
