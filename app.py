@@ -125,10 +125,13 @@ def single_analysis(detector):
         if st.button("🧠 Analyze Headline", type="primary"):
             if user_headline.strip():
                 with st.spinner("Analyzing headline..."):
-                    prediction, confidence = detector.predict(user_headline)
+                    explanation = detector.explain_prediction(user_headline)
                     
                 # Display results
                 st.subheader("🎯 Analysis Results")
+                
+                prediction = explanation['prediction']
+                confidence = explanation['confidence']
                 
                 if prediction == "REAL":
                     st.success(f"✅ **REAL NEWS** (Confidence: {confidence:.1f}%)")
@@ -159,6 +162,38 @@ def single_analysis(detector):
                 fig.update_layout(height=300)
                 st.plotly_chart(fig, use_container_width=True)
                 
+                # Show influential keywords
+                st.subheader("🔑 Key Influential Words")
+                st.write("These words had the most influence on the prediction:")
+                
+                influential_words = explanation['influential_words']
+                if influential_words:
+                    # Create a dataframe for display
+                    words_df = pd.DataFrame([
+                        {
+                            'Word': w['word'],
+                            'Influence Score': f"{w['combined_score']:.4f}",
+                            'Direction': '🟢 REAL' if w['direction'] == 'REAL' else '🔴 FAKE'
+                        }
+                        for w in influential_words
+                    ])
+                    st.dataframe(words_df, use_container_width=True, hide_index=True)
+                    
+                    # Highlight keywords in original text
+                    st.subheader("📝 Highlighted Text")
+                    highlighted_text = user_headline
+                    top_keywords = [w['word'] for w in influential_words[:5]]
+                    
+                    for keyword in top_keywords:
+                        # Case-insensitive replacement with highlighting
+                        import re
+                        pattern = re.compile(re.escape(keyword), re.IGNORECASE)
+                        highlighted_text = pattern.sub(f"**{keyword}**", highlighted_text)
+                    
+                    st.markdown(highlighted_text)
+                else:
+                    st.info("No significant keywords found in this text.")
+                
             else:
                 st.warning("Please enter a headline to analyze!")
     
@@ -181,15 +216,25 @@ def single_analysis(detector):
             del st.session_state['sample_headline']  # Clear the state
             
             with st.spinner("Analyzing sample headline..."):
-                prediction, confidence = detector.predict(user_headline)
+                explanation = detector.explain_prediction(user_headline)
             
             st.subheader("🎯 Sample Analysis")
             st.write(f"**Headline:** {user_headline}")
+            
+            prediction = explanation['prediction']
+            confidence = explanation['confidence']
             
             if prediction == "REAL":
                 st.success(f"✅ **REAL NEWS** (Confidence: {confidence:.1f}%)")
             else:
                 st.error(f"❌ **FAKE NEWS** (Confidence: {confidence:.1f}%)")
+            
+            # Show top keywords for sample
+            influential_words = explanation['influential_words']
+            if influential_words:
+                st.write("**Top Keywords:**")
+                keywords_str = ", ".join([f"**{w['word']}**" for w in influential_words[:5]])
+                st.markdown(keywords_str)
 
 def batch_analysis(detector):
     """Batch headline analysis with CSV upload"""

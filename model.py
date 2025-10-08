@@ -181,3 +181,80 @@ class FakeNewsDetector:
         top_features = [(feature_names[i], prob_diff[i]) for i in top_indices]
         
         return top_features
+    
+    def explain_prediction(self, text, top_n=10):
+        """Get explanation for a specific prediction showing influential words
+        
+        Args:
+            text: The text to explain
+            top_n: Number of top influential words to return
+            
+        Returns:
+            Dictionary containing prediction, confidence, and influential words
+        """
+        if not self.is_trained:
+            return None
+        
+        # Preprocess and vectorize the text
+        processed_text = self.preprocess_text(text)
+        vectorized = self.pipeline.named_steps['tfidf'].transform([processed_text])
+        
+        # Get prediction
+        prediction = self.pipeline.predict([processed_text])[0]
+        
+        # Get confidence
+        if hasattr(self.pipeline.named_steps['classifier'], 'predict_proba'):
+            probabilities = self.pipeline.predict_proba([processed_text])[0]
+            confidence = max(probabilities) * 100
+        else:
+            decision_value = self.pipeline.decision_function([processed_text])[0]
+            confidence = (1 / (1 + np.exp(-abs(decision_value)))) * 100
+        
+        # Get feature names and their importance for this text
+        feature_names = self.pipeline.named_steps['tfidf'].get_feature_names_out()
+        classifier = self.pipeline.named_steps['classifier']
+        
+        # Get the non-zero features in this text
+        text_features = vectorized.toarray()[0]
+        non_zero_indices = np.where(text_features > 0)[0]
+        
+        # Calculate word importance scores
+        word_scores = []
+        
+        if hasattr(classifier, 'feature_log_prob_'):
+            # For Multinomial NB - use difference between class probabilities
+            fake_log_probs = classifier.feature_log_prob_[0]
+            real_log_probs = classifier.feature_log_prob_[1]
+            # Positive values indicate REAL, negative indicate FAKE
+            feature_importance = real_log_probs - fake_log_probs
+        elif hasattr(classifier, 'coef_'):
+            # For linear classifiers - coefficients already indicate direction
+            feature_importance = classifier.coef_[0]
+        else:
+            feature_importance = np.zeros(len(feature_names))
+        
+        # Get scores for words in this text
+        for idx in non_zero_indices:
+            word = feature_names[idx]
+            tfidf_score = text_features[idx]
+            importance = feature_importance[idx]
+            # Use signed importance to preserve direction
+            combined_score = tfidf_score * abs(importance)
+            
+            word_scores.append({
+                'word': word,
+                'tfidf': tfidf_score,
+                'importance': importance,
+                'combined_score': combined_score,
+                'direction': 'REAL' if importance > 0 else 'FAKE'
+            })
+        
+        # Sort by combined score and get top words
+        word_scores.sort(key=lambda x: x['combined_score'], reverse=True)
+        top_words = word_scores[:top_n]
+        
+        return {
+            'prediction': prediction,
+            'confidence': confidence,
+            'influential_words': top_words
+        }
