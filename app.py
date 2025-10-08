@@ -13,14 +13,29 @@ st.set_page_config(
     layout="wide"
 )
 
-# Initialize the model
+# Initialize the models
 @st.cache_resource
-def load_model():
+def load_model(model_type='multinomial_nb'):
     """Load and train the fake news detection model"""
-    detector = FakeNewsDetector()
+    detector = FakeNewsDetector(model_type=model_type)
     training_data = load_training_data()
     detector.train(training_data)
     return detector
+
+@st.cache_resource
+def load_both_models():
+    """Load and train both models for comparison"""
+    training_data = load_training_data()
+    
+    # Train Multinomial Naive Bayes
+    nb_detector = FakeNewsDetector(model_type='multinomial_nb')
+    nb_detector.train(training_data)
+    
+    # Train Passive Aggressive Classifier
+    pa_detector = FakeNewsDetector(model_type='passive_aggressive')
+    pa_detector.train(training_data)
+    
+    return nb_detector, pa_detector
 
 def main():
     st.title("🔍 Fake News Detection System")
@@ -52,13 +67,16 @@ def main():
             st.plotly_chart(fig, use_container_width=True)
     
     # Create tabs for different analysis modes
-    tab1, tab2 = st.tabs(["📝 Single Analysis", "📊 Batch Analysis"])
+    tab1, tab2, tab3 = st.tabs(["📝 Single Analysis", "📊 Batch Analysis", "⚖️ Model Comparison"])
     
     with tab1:
         single_analysis(detector)
     
     with tab2:
         batch_analysis(detector)
+    
+    with tab3:
+        model_comparison()
     
     # Footer with additional information
     st.markdown("---")
@@ -287,6 +305,131 @@ def batch_analysis(detector):
         except Exception as e:
             st.error(f"❌ Error processing file: {str(e)}")
             st.info("Please ensure your CSV file is properly formatted.")
+
+def model_comparison():
+    """Compare Multinomial NB and Passive Aggressive Classifier"""
+    st.header("⚖️ Model Comparison")
+    
+    st.markdown("""
+    Compare the performance of two different machine learning algorithms:
+    - **Multinomial Naive Bayes**: Probabilistic classifier based on Bayes' theorem
+    - **Passive Aggressive Classifier**: Online learning algorithm for large-scale learning
+    """)
+    
+    # Load both models
+    with st.spinner("Training both models for comparison..."):
+        nb_detector, pa_detector = load_both_models()
+    
+    # Display metrics comparison
+    st.subheader("📊 Performance Metrics Comparison")
+    
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        st.markdown("### Multinomial Naive Bayes")
+        st.metric("Accuracy", f"{nb_detector.get_accuracy() * 100:.2f}%")
+        st.metric("Precision", f"{nb_detector.get_precision() * 100:.2f}%")
+        st.metric("Recall", f"{nb_detector.get_recall() * 100:.2f}%")
+        st.metric("F1 Score", f"{nb_detector.get_f1_score() * 100:.2f}%")
+        
+        # Confusion matrix for NB
+        cm_nb = nb_detector.get_confusion_matrix()
+        if cm_nb is not None:
+            fig_nb = px.imshow(cm_nb,
+                             text_auto=True,
+                             aspect="auto",
+                             color_continuous_scale="Blues",
+                             labels=dict(x="Predicted", y="Actual"),
+                             x=['FAKE', 'REAL'],
+                             y=['FAKE', 'REAL'])
+            fig_nb.update_layout(title="Confusion Matrix - Multinomial NB", height=300)
+            st.plotly_chart(fig_nb, use_container_width=True)
+    
+    with col2:
+        st.markdown("### Passive Aggressive Classifier")
+        st.metric("Accuracy", f"{pa_detector.get_accuracy() * 100:.2f}%")
+        st.metric("Precision", f"{pa_detector.get_precision() * 100:.2f}%")
+        st.metric("Recall", f"{pa_detector.get_recall() * 100:.2f}%")
+        st.metric("F1 Score", f"{pa_detector.get_f1_score() * 100:.2f}%")
+        
+        # Confusion matrix for PA
+        cm_pa = pa_detector.get_confusion_matrix()
+        if cm_pa is not None:
+            fig_pa = px.imshow(cm_pa,
+                             text_auto=True,
+                             aspect="auto",
+                             color_continuous_scale="Oranges",
+                             labels=dict(x="Predicted", y="Actual"),
+                             x=['FAKE', 'REAL'],
+                             y=['FAKE', 'REAL'])
+            fig_pa.update_layout(title="Confusion Matrix - Passive Aggressive", height=300)
+            st.plotly_chart(fig_pa, use_container_width=True)
+    
+    # Metrics comparison bar chart
+    st.subheader("📈 Visual Comparison")
+    
+    metrics_df = pd.DataFrame({
+        'Metric': ['Accuracy', 'Precision', 'Recall', 'F1 Score'],
+        'Multinomial NB': [
+            nb_detector.get_accuracy() * 100,
+            nb_detector.get_precision() * 100,
+            nb_detector.get_recall() * 100,
+            nb_detector.get_f1_score() * 100
+        ],
+        'Passive Aggressive': [
+            pa_detector.get_accuracy() * 100,
+            pa_detector.get_precision() * 100,
+            pa_detector.get_recall() * 100,
+            pa_detector.get_f1_score() * 100
+        ]
+    })
+    
+    fig = px.bar(metrics_df, x='Metric', y=['Multinomial NB', 'Passive Aggressive'],
+                 barmode='group',
+                 title="Model Performance Metrics Comparison",
+                 labels={'value': 'Score (%)', 'variable': 'Model'},
+                 color_discrete_map={'Multinomial NB': '#1f77b4', 'Passive Aggressive': '#ff7f0e'})
+    st.plotly_chart(fig, use_container_width=True)
+    
+    # Side-by-side prediction test
+    st.subheader("🔬 Compare Predictions")
+    st.write("Test both models on the same headline to see how they differ:")
+    
+    test_headline = st.text_area(
+        "Enter a headline to test both models:",
+        height=80,
+        placeholder="Type a news headline here..."
+    )
+    
+    if st.button("🧪 Test Both Models", type="primary"):
+        if test_headline.strip():
+            col1, col2 = st.columns(2)
+            
+            with col1:
+                st.markdown("### Multinomial NB Prediction")
+                pred_nb, conf_nb = nb_detector.predict(test_headline)
+                if pred_nb == "REAL":
+                    st.success(f"✅ **REAL NEWS**")
+                else:
+                    st.error(f"❌ **FAKE NEWS**")
+                st.info(f"Confidence: {conf_nb:.1f}%")
+            
+            with col2:
+                st.markdown("### Passive Aggressive Prediction")
+                pred_pa, conf_pa = pa_detector.predict(test_headline)
+                if pred_pa == "REAL":
+                    st.success(f"✅ **REAL NEWS**")
+                else:
+                    st.error(f"❌ **FAKE NEWS**")
+                st.info(f"Confidence: {conf_pa:.1f}%")
+            
+            # Agreement status
+            if pred_nb == pred_pa:
+                st.success("✅ Both models agree on the prediction!")
+            else:
+                st.warning("⚠️ Models disagree! This headline may be borderline or ambiguous.")
+        else:
+            st.warning("Please enter a headline to test!")
 
 if __name__ == "__main__":
     main()
