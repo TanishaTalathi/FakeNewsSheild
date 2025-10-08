@@ -1,0 +1,67 @@
+# Fake News Detection System using Naïve Bayes (AI Expert System)
+# Author: Tanisha Talathi (AIES Mini Project)
+
+import pandas as pd
+import numpy as np
+import nltk
+from sklearn.model_selection import train_test_split
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.naive_bayes import PassiveAggressiveClassifier, MultinomialNB
+from sklearn.metrics import accuracy_score, confusion_matrix
+
+# Download stopwords
+nltk.download('stopwords')
+from nltk.corpus import stopwords
+
+# ------------------ LOAD DATA ------------------
+# You can download a dataset like "Fake.csv" from Kaggle (Fake and Real News Dataset)
+# For demo purposes, let's create a small sample dataset
+data = {
+    'text': [
+        "NASA confirms water on Mars",
+        "Breaking: Cure for cancer found!",
+        "Aliens built the pyramids, experts say",
+        "Government launches new health scheme",
+        "Flat Earth theory proven by scientists"
+    ],
+    'label': ['REAL', 'FAKE', 'FAKE', 'REAL', 'FAKE']
+}
+
+df = pd.DataFrame(data)
+
+# ------------------ TEXT PREPROCESSING ------------------
+stop_words = stopwords.words('english')
+df['text'] = df['text'].str.lower()
+
+# ------------------ FEATURE EXTRACTION ------------------
+vectorizer = TfidfVectorizer(stop_words='english', max_df=0.7)
+X = vectorizer.fit_transform(df['text'])
+y = df['label']
+
+# ------------------ TRAIN/TEST SPLIT ------------------
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# ------------------ MODEL TRAINING ------------------
+model = MultinomialNB()
+model.fit(X_train, y_train)
+
+# ------------------ PREDICTION ------------------
+y_pred = model.predict(X_test)
+
+# ------------------ EVALUATION ------------------
+acc = accuracy_score(y_test, y_pred)
+cm = confusion_matrix(y_test, y_pred)
+
+print("✅ Fake News Detection System (AI Expert System)")
+print("Accuracy:", round(acc * 100, 2), "%")
+print("\nConfusion Matrix:\n", cm)
+
+# ------------------ USER INPUT ------------------
+print("\n🔎 Test your own news headline:")
+user_input = input("Enter news headline: ")
+
+# Transform user input
+user_input_vector = vectorizer.transform([user_input])
+prediction = model.predict(user_input_vector)[0]
+
+print("\n🧠 The news is predicted to be:", "✅ REAL" if prediction == "REAL" else "❌ FAKE")
