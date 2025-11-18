@@ -1,6 +1,7 @@
 import pandas as pd
 import numpy as np
 
+
 def load_training_data():
     """Load training data for the fake news detection model"""
     # Comprehensive dataset with diverse news headlines
@@ -27,7 +28,7 @@ def load_training_data():
             "Sports team wins championship after decades-long drought",
             "Technology conference showcases latest innovations",
             "Environmental protection agency issues new regulations",
-            
+
             # Fake news examples
             "Aliens confirmed to have built the Egyptian pyramids",
             "Miracle cure for all diseases discovered by local doctor",
@@ -57,38 +58,86 @@ def load_training_data():
         ],
         'label': [
             # Labels for real news (first 20)
-            'REAL', 'REAL', 'REAL', 'REAL', 'REAL', 'REAL', 'REAL', 'REAL', 'REAL', 'REAL',
-            'REAL', 'REAL', 'REAL', 'REAL', 'REAL', 'REAL', 'REAL', 'REAL', 'REAL', 'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
+            'REAL',
             # Labels for fake news (next 25)
-            'FAKE', 'FAKE', 'FAKE', 'FAKE', 'FAKE', 'FAKE', 'FAKE', 'FAKE', 'FAKE', 'FAKE',
-            'FAKE', 'FAKE', 'FAKE', 'FAKE', 'FAKE', 'FAKE', 'FAKE', 'FAKE', 'FAKE', 'FAKE',
-            'FAKE', 'FAKE', 'FAKE', 'FAKE', 'FAKE'
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE',
+            'FAKE'
         ]
     }
-    
+
     return pd.DataFrame(training_data)
+
 
 def get_sample_headlines():
     """Get sample headlines for testing the model"""
     sample_headlines = [
         ("Breaking: Scientists develop new treatment for diabetes", "REAL"),
         ("Local woman claims she can speak to ghosts", "FAKE"),
-        ("Stock market experiences volatility due to economic uncertainty", "REAL"),
+        ("Stock market experiences volatility due to economic uncertainty",
+         "REAL"),
         ("Miracle diet pill helps lose 30 pounds in one week", "FAKE"),
         ("Researchers publish study on climate change impacts", "REAL"),
-        ("Ancient curse causes mysterious disappearances in small town", "FAKE"),
-        ("Technology company announces layoffs amid economic downturn", "REAL"),
+        ("Ancient curse causes mysterious disappearances in small town",
+         "FAKE"),
+        ("Technology company announces layoffs amid economic downturn",
+         "REAL"),
         ("Homemade remedy cures all forms of arthritis instantly", "FAKE"),
         ("International summit addresses global food security", "REAL"),
-        ("Celebrity reveals secret to immortality in exclusive interview", "FAKE"),
+        ("Celebrity reveals secret to immortality in exclusive interview",
+         "FAKE"),
         ("University study shows benefits of regular exercise", "REAL"),
         ("Government hiding evidence of alien contact for decades", "FAKE"),
-        ("New archaeological find provides insights into ancient history", "REAL"),
+        ("New archaeological find provides insights into ancient history",
+         "REAL"),
         ("Magnetic therapy eliminates need for all medications", "FAKE"),
-        ("Central bank adjusts monetary policy in response to inflation", "REAL")
+        ("Central bank adjusts monetary policy in response to inflation",
+         "REAL")
     ]
-    
+
     return sample_headlines
+
 
 def get_news_categories():
     """Get different categories of news for classification"""
@@ -119,5 +168,5 @@ def get_news_categories():
             "Consumer spending increases despite economic uncertainty"
         ]
     }
-    
+
     return categories
